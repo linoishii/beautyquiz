@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✨ AI Beauty Diagnosis</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+  :root {
+    --pink:#e8a0bf; --pink-light:#fce4ec;
+    --purple:#b39ddb; --purple-light:#ede7f6;
+    --blue:#90caf9; --blue-light:#e3f2fd;
+    --cream:#fff8f0; --text:#5d4e6d; --text-light:#a094b0;
+    --shadow:0 8px 32px rgba(180,120,200,0.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans JP',sans-serif;background:linear-gradient(135deg,#fce4ec 0%,#f3e5f5 50%,#e8eaf6 100%);min-height:100vh;color:var(--text);}
+  .app{max-width:560px;margin:0 auto;padding:24px 16px 60px;}
+  .header{text-align:center;margin-bottom:24px;}
+  .header-emoji{font-size:44px;display:block;margin-bottom:8px;}
+  .header h1{font-size:22px;font-weight:700;background:linear-gradient(90deg,#d4708a,#9c7fc4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.05em;}
+  .header p{font-size:12px;color:var(--text-light);margin-top:6px;}
+  .card{background:rgba(255,255,255,.85);backdrop-filter:blur(12px);border-radius:24px;padding:28px 24px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.7);}
+  .screen{display:none;} .screen.active{display:block;}
+
+  /* 性別選択 */
+  .gender-row{display:flex;gap:10px;margin-bottom:20px;}
+  .gender-btn{flex:1;padding:12px 8px;border:2px solid rgba(200,150,220,.2);border-radius:14px;background:rgba(255,255,255,.6);cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;color:var(--text-light);transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .gender-btn span{font-size:24px;}
+  .gender-btn.active-f{border-color:var(--pink);background:var(--pink-light);color:#c2185b;}
+  .gender-btn.active-m{border-color:var(--blue);background:var(--blue-light);color:#1565c0;}
+
+  /* モードボタン */
+  .start-modes{display:flex;flex-direction:column;gap:12px;}
+  .mode-btn{display:flex;align-items:center;gap:16px;padding:18px 20px;border:2px solid rgba(200,150,220,.2);border-radius:18px;background:rgba(255,255,255,.7);cursor:pointer;transition:all .25s;text-align:left;width:100%;}
+  .mode-btn:hover{border-color:var(--pink);background:var(--pink-light);transform:translateY(-2px);box-shadow:0 6px 20px rgba(220,140,180,.2);}
+  .mode-btn .mode-icon{font-size:32px;}
+  .mode-btn .mode-title{font-size:15px;font-weight:700;color:var(--text);}
+  .mode-btn .mode-desc{font-size:12px;color:var(--text-light);margin-top:3px;}
+
+  /* API Key */
+  .api-section{background:#f8f0ff;border-radius:14px;padding:16px;margin-bottom:16px;border:1px solid #e0d0f0;}
+  .api-section label{font-size:12px;font-weight:600;color:var(--text-light);display:block;margin-bottom:8px;}
+  .api-input{width:100%;padding:10px 14px;border:1px solid rgba(200,150,220,.3);border-radius:10px;font-size:13px;font-family:inherit;background:rgba(255,255,255,.9);color:var(--text);outline:none;}
+  .api-input:focus{border-color:var(--purple);}
+  .api-note{font-size:11px;color:var(--text-light);margin-top:6px;line-height:1.6;}
+
+  /* アップロード */
+  .upload-area{border:2px dashed rgba(200,150,220,.4);border-radius:18px;padding:32px 20px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(255,255,255,.5);margin-bottom:16px;}
+  .upload-area:hover,.upload-area.drag{border-color:var(--pink);background:var(--pink-light);}
+  .upload-area img{max-height:220px;max-width:100%;border-radius:12px;object-fit:cover;}
+  .upload-icon{font-size:40px;margin-bottom:10px;}
+  .upload-title{font-size:14px;font-weight:600;color:var(--purple);}
+  .upload-sub{font-size:12px;color:var(--text-light);margin-top:6px;}
+
+  /* プライマリボタン */
+  .primary-btn{width:100%;padding:14px;border:none;border-radius:14px;cursor:pointer;background:linear-gradient(90deg,#c96ca8,#7c6fcd);color:#fff;font-size:15px;font-weight:700;font-family:inherit;box-shadow:0 4px 16px rgba(200,100,170,.3);transition:all .2s;}
+  .primary-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(200,100,170,.4);}
+  .primary-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+  /* プログレス */
+  .progress-wrap{margin-bottom:22px;}
+  .progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text-light);margin-bottom:8px;}
+  .progress-bar{height:6px;background:rgba(200,150,220,.2);border-radius:6px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--pink),var(--purple));border-radius:6px;transition:width .4s ease;}
+
+  /* 質問 */
+  .question-title{font-size:16px;font-weight:700;line-height:1.6;margin-bottom:6px;}
+  .question-sub{font-size:12px;color:var(--text-light);margin-bottom:20px;}
+  .options{display:flex;flex-direction:column;gap:10px;}
+  .option-btn{padding:14px 18px;border:2px solid rgba(200,150,220,.2);border-radius:14px;background:rgba(255,255,255,.6);cursor:pointer;text-align:left;font-size:13px;color:var(--text);transition:all .2s;font-family:inherit;line-height:1.5;}
+  .option-btn:hover{border-color:var(--pink);background:var(--pink-light);transform:translateX(4px);}
+  .option-btn.selected{border-color:var(--purple);background:var(--purple-light);font-weight:600;}
+
+  /* ローディング */
+  .loading{text-align:center;padding:40px;}
+  .loading-dots{display:flex;justify-content:center;gap:8px;margin:20px 0;}
+  .loading-dots span{width:10px;height:10px;border-radius:50%;background:var(--pink);animation:bounce 1.2s infinite;}
+  .loading-dots span:nth-child(2){animation-delay:.2s;background:var(--purple);}
+  .loading-dots span:nth-child(3){animation-delay:.4s;}
+  @keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.6}40%{transform:translateY(-12px);opacity:1}}
+
+  /* 結果 */
+  .result-hero{text-align:center;padding:28px 16px;border-radius:20px;margin-bottom:20px;}
+  .result-hero-emoji{font-size:56px;margin-bottom:10px;}
+  .result-type{font-size:26px;font-weight:800;background:linear-gradient(90deg,#d4708a,#9c7fc4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  .result-sub{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.7;}
+  .result-section{margin-bottom:16px;}
+  .result-section h3{font-size:13px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
+  .tag-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .tag{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:500;}
+  .tag-good{background:#fce4ec;color:#c2185b;}
+  .tag-avoid{background:#f5f5f5;color:#999;text-decoration:line-through;}
+  .tag-brand{background:var(--purple-light);color:#7c4dce;}
+  .tag-color{background:var(--cream);color:#bf8040;}
+  .color-swatches{display:flex;gap:10px;flex-wrap:wrap;}
+  .swatch{text-align:center;}
+  .swatch-circle{width:48px;height:48px;border-radius:50%;box-shadow:0 3px 10px rgba(0,0,0,.15);margin:0 auto 4px;border:3px solid rgba(255,255,255,.8);}
+  .swatch-label{font-size:10px;color:var(--text-light);}
+  .avoid-colors .swatch-circle{opacity:.45;}
+  .avoid-colors .swatch-label{text-decoration:line-through;}
+  .both-nav{display:flex;gap:8px;margin-bottom:20px;background:rgba(255,255,255,.5);border-radius:14px;padding:4px;}
+  .both-nav button{flex:1;padding:9px;border:none;border-radius:10px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;transition:all .2s;background:transparent;color:var(--text-light);}
+  .both-nav button.active{background:linear-gradient(90deg,var(--pink),var(--purple));color:#fff;box-shadow:0 2px 8px rgba(200,120,180,.3);}
+  .reset-btn{width:100%;margin-top:20px;padding:14px;border:2px solid rgba(200,150,220,.3);border-radius:14px;background:rgba(255,255,255,.7);color:var(--text);cursor:pointer;font-size:14px;font-weight:600;font-family:inherit;transition:all .2s;}
+  .reset-btn:hover{border-color:var(--pink);background:var(--pink-light);}
+  .divider{height:1px;background:rgba(200,150,220,.15);margin:16px 0;}
+  .fade-in{animation:fadeIn .4s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .error-box{background:#fff0f0;border:1px solid #ffcccc;border-radius:12px;padding:14px;color:#c0406a;font-size:13px;line-height:1.6;margin-bottom:12px;}
+
+  /* 保存ボタン */
+  .save-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:12px;border:2px solid rgba(100,180,100,.3);border-radius:14px;background:rgba(240,255,240,.8);color:#2e7d32;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;transition:all .2s;}
+  .save-btn:hover{background:#e8f5e9;border-color:#66bb6a;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="header-emoji">✨</span>
+    <h1>AI Beauty Diagnosis</h1>
+    <p>あなたの魅力を引き出すスタイルを診断します</p>
+  </div>
+
+  <!-- スタート -->
+  <div id="screen-start" class="screen active">
+    <div class="card fade-in">
+      <!-- 性別選択 -->
+      <p style="font-size:12px;color:var(--text-light);margin-bottom:10px;text-align:center;">性別を選んでください</p>
+      <div class="gender-row">
+        <button class="gender-btn active-f" id="btn-female" onclick="setGender('female')">
+          <span>👩</span>女性
+        </button>
+        <button class="gender-btn" id="btn-male" onclick="setGender('male')">
+          <span>👨</span>男性
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="start-modes">
+        <button class="mode-btn" onclick="startMode('photo')">
+          <span class="mode-icon">📸</span>
+          <div>
+            <div class="mode-title">写真で診断（AI）</div>
+            <div class="mode-desc">写真をアップするだけ・Anthropic APIキーが必要</div>
+          </div>
+        </button>
+        <button class="mode-btn" onclick="startMode('both')">
+          <span class="mode-icon">🌸</span>
+          <div>
+            <div class="mode-title">骨格 ＋ パーソナルカラー</div>
+            <div class="mode-desc">質問に答えて両方診断（全14問・5分）</div>
+          </div>
+        </button>
+        <button class="mode-btn" onclick="startMode('bone')">
+          <span class="mode-icon">💎</span>
+          <div>
+            <div class="mode-title">骨格診断だけ</div>
+            <div class="mode-desc">似合う服・素材を診断（7問）</div>
+          </div>
+        </button>
+        <button class="mode-btn" onclick="startMode('color')">
+          <span class="mode-icon">🎨</span>
+          <div>
+            <div class="mode-title">パーソナルカラーだけ</div>
+            <div class="mode-desc">似合う色・コーデを診断（7問）</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 写真モード -->
+  <div id="screen-photo" class="screen">
+    <div class="card fade-in">
+      <div class="api-section">
+        <label>🔑 Anthropic API Key（一度入力すると保存されます）</label>
+        <input class="api-input" id="api-key-input" type="password" placeholder="sk-ant-..." />
+        <div class="api-note">💡 <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--purple)">console.anthropic.com</a> で取得できます。このページ外には送信されません。</div>
+      </div>
+      <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="handleDrop(event)">
+        <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+        <div id="upload-preview">
+          <div class="upload-icon">📸</div>
+          <div class="upload-title">写真をアップロード</div>
+          <div class="upload-sub">クリックまたはドラッグ＆ドロップ</div>
+          <div class="upload-sub" style="margin-top:4px;font-size:11px">骨格：全身写真 ／ パーソナルカラー：顔アップ</div>
+        </div>
+      </div>
+      <div id="photo-error" class="error-box" style="display:none"></div>
+      <div style="display:flex;gap:10px;margin-bottom:10px;">
+        <button class="primary-btn" id="btn-photo-bone" onclick="analyzePhoto('bone')" disabled style="flex:1;font-size:13px">💎 骨格診断</button>
+        <button class="primary-btn" id="btn-photo-color" onclick="analyzePhoto('color')" disabled style="flex:1;font-size:13px">🎨 カラー診断</button>
+      </div>
+      <button class="reset-btn" onclick="showScreen('start')">← 戻る</button>
+    </div>
+  </div>
+
+  <!-- クイズ -->
+  <div id="screen-quiz" class="screen">
+    <div class="card fade-in">
+      <div class="progress-wrap">
+        <div class="progress-label"><span id="progress-category"></span><span id="progress-count"></span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+      <div class="question-title" id="q-title"></div>
+      <div class="question-sub" id="q-sub"></div>
+      <div class="options" id="q-options"></div>
+    </div>
+  </div>
+
+  <!-- ローディング -->
+  <div id="screen-loading" class="screen">
+    <div class="card fade-in loading">
+      <div style="font-size:36px">🔮</div>
+      <p style="font-size:15px;font-weight:600;margin-top:16px;color:var(--text)">診断中...</p>
+      <div class="loading-dots"><span></span><span></span><span></span></div>
+      <p style="font-size:12px;color:var(--text-light)">あなたにぴったりのスタイルを分析しています</p>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="screen-result" class="screen">
+    <div class="card fade-in" id="result-content"></div>
+  </div>
+</div>
+
+<script>
+// ========== データ ==========
+
+// 骨格診断 質問【女性用】
+const BONE_Q_F = [
+  { title:"首の印象を教えてください", sub:"鏡で正面から確認してみてください",
+    options:[
+      {text:"🔹 短めでしっかりしている印象",     s:3,w:0,n:1},
+      {text:"🔸 長くて細く、スラっとしている",   s:0,w:3,n:1},
+      {text:"🔷 長さは普通だが鎖骨が目立つ",     s:0,w:1,n:3},
+    ]},
+  { title:"手の特徴はどれに近いですか？", sub:"手のひらと指の形を確認してください",
+    options:[
+      {text:"🔹 小さめで厚みがある・指がしっかりしている", s:3,w:0,n:0},
+      {text:"🔸 小さくて薄い・指が細くしなやか",           s:0,w:3,n:0},
+      {text:"🔷 手が大きめ・関節が目立つ・指が長い",       s:0,w:0,n:3},
+    ]},
+  { title:"バスト・上半身の特徴は？", sub:"上半身全体のボリュームを確認してください",
+    options:[
+      {text:"🔹 バストが高め・上半身にボリュームがある",   s:3,w:0,n:1},
+      {text:"🔸 バストが低め・上半身が薄くて華奢",         s:0,w:3,n:1},
+      {text:"🔷 肩幅が広め・骨格のフレームが目立つ",       s:1,w:0,n:3},
+    ]},
+  { title:"膝の形はどれに近いですか？", sub:"立った状態で膝を見てみてください",
+    options:[
+      {text:"🔹 丸くてコンパクト・目立たない", s:3,w:1,n:0},
+      {text:"🔸 小さくて骨が少し出ている",     s:0,w:3,n:1},
+      {text:"🔷 大きくて骨ばった印象",         s:0,w:0,n:3},
+    ]},
+  { title:"太もも・下半身の特徴は？", sub:"脂肪や筋肉のつき方を確認してください",
+    options:[
+      {text:"🔹 筋肉がつきやすい・太ももにハリがある", s:3,w:0,n:1},
+      {text:"🔸 脂肪がつきやすい・柔らかい印象",       s:0,w:3,n:0},
+      {text:"🔷 細め・全体的に骨格が目立ちやすい",     s:0,w:0,n:3},
+    ]},
+  { title:"全体的な体型のイメージは？", sub:"他の人から言われることも参考にして",
+    options:[
+      {text:"🔹 上重心・メリハリがある・しっかりした体格",     s:3,w:0,n:1},
+      {text:"🔸 下重心・曲線的でやわらかい・ふんわりした印象", s:0,w:3,n:0},
+      {text:"🔷 手足が長い・フレームが大きい・モデル体型的",   s:0,w:0,n:3},
+    ]},
+  { title:"肩・鎖骨の特徴はどれですか？", sub:"首元・肩を鏡で確認してみてください",
+    options:[
+      {text:"🔹 鎖骨が目立たない・なで肩気味",               s:3,w:1,n:0},
+      {text:"🔸 鎖骨は細め・なで肩で肩が少し前に出ている",   s:0,w:3,n:1},
+      {text:"🔷 鎖骨がしっかり出る・肩幅が広めで骨ばっている", s:0,w:0,n:3},
+    ]},
+];
+
+// 骨格診断 質問【男性用】
+const BONE_Q_M = [
+  { title:"肩の幅・形はどれに近いですか？", sub:"鏡で上半身を正面から確認してください",
+    options:[
+      {text:"🔹 しっかりした体格・肩幅があり逆三角形に近い", s:3,w:0,n:1},
+      {text:"🔸 細身でなで肩・肩のラインがやわらかい",       s:0,w:3,n:1},
+      {text:"🔷 肩幅はあるが骨感がある・肩甲骨が出やすい",   s:0,w:0,n:3},
+    ]},
+  { title:"胸板（胸の厚み）の特徴は？", sub:"横から見たときの上半身の厚さを確認して",
+    options:[
+      {text:"🔹 厚みがあって立体的・存在感がある", s:3,w:0,n:1},
+      {text:"🔸 薄め・すっきりとした印象",         s:0,w:3,n:1},
+      {text:"🔷 普通の厚さだが骨格のフレームが目立つ", s:0,w:0,n:3},
+    ]},
+  { title:"手の特徴はどれに近いですか？", sub:"手のひらと指の形を見てみてください",
+    options:[
+      {text:"🔹 肉厚でしっかりした手・指も太め",         s:3,w:0,n:0},
+      {text:"🔸 細くてすっきりした手・指が長めで華奢",   s:0,w:3,n:0},
+      {text:"🔷 手が大きめ・関節がはっきり見える・骨ばっている", s:0,w:0,n:3},
+    ]},
+  { title:"首の特徴はどれに近いですか？", sub:"鏡で確認してみてください",
+    options:[
+      {text:"🔹 太めでしっかりしている・筋肉質な印象", s:3,w:1,n:0},
+      {text:"🔸 細めですっきりしている",               s:0,w:3,n:1},
+      {text:"🔷 長くて首の骨や筋が見えやすい",         s:0,w:0,n:3},
+    ]},
+  { title:"太もも・脚の特徴は？", sub:"立った状態で確認してください",
+    options:[
+      {text:"🔹 筋肉がつきやすい・太ももにハリがある",   s:3,w:0,n:1},
+      {text:"🔸 細くてすっきりしている・脂肪がつきやすい", s:0,w:3,n:0},
+      {text:"🔷 脚が長め・骨格が目立つ・細いが骨っぽい", s:0,w:0,n:3},
+    ]},
+  { title:"筋肉のつき方はどれに近いですか？", sub:"トレーニングや日常での変化を参考に",
+    options:[
+      {text:"🔹 すぐに筋肉がつく・鍛えると体格がしっかりする", s:3,w:0,n:1},
+      {text:"🔸 筋肉がつきにくい・細身のまま変わりにくい",     s:0,w:3,n:0},
+      {text:"🔷 筋肉より骨格や体のフレームが目立つ感じ",       s:0,w:0,n:3},
+    ]},
+  { title:"全体的な体型のイメージは？", sub:"他の人からよく言われることも参考に",
+    options:[
+      {text:"🔹 スポーティ・男らしい・がっしりした体格", s:3,w:0,n:1},
+      {text:"🔸 細身・スマート・すっきりしたシルエット", s:0,w:3,n:0},
+      {text:"🔷 長身・スタイリッシュ・手足が長くてフレームが大きい", s:0,w:0,n:3},
+    ]},
+];
+
+// パーソナルカラー 質問【女性用】
+const COLOR_Q_F = [
+  { title:"地毛（染める前）の色は？", sub:"自然な状態の髪色を教えてください",
+    options:[
+      {text:"🌸 明るい茶色・栗色・赤みのある茶",       sp:3,su:0,au:0,wi:0},
+      {text:"💜 やわらかいアッシュ・グレーがかった茶", sp:0,su:3,au:0,wi:0},
+      {text:"🍂 暗い茶色・こげ茶・黒に近い茶",         sp:0,su:0,au:3,wi:1},
+      {text:"🖤 真っ黒・ブルーブラック",               sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"瞳（目）の色は？", sub:"明るい場所で確認してみてください",
+    options:[
+      {text:"🌸 明るいブラウン・ヘーゼル",             sp:3,su:0,au:0,wi:0},
+      {text:"💜 やわらかいグレーブラウン",             sp:0,su:3,au:0,wi:0},
+      {text:"🍂 深いダークブラウン・オリーブブラウン", sp:0,su:0,au:3,wi:1},
+      {text:"🖤 真っ黒・非常に濃いダークブラウン",     sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"肌の色はどれに近いですか？", sub:"すっぴんの状態で確認してください",
+    options:[
+      {text:"🌸 明るくて黄みがかった肌・ツヤがある",       sp:3,su:0,au:1,wi:0},
+      {text:"💜 明るくてピンクがかった肌・赤みが出やすい", sp:0,su:3,au:0,wi:1},
+      {text:"🍂 黄みがかって少し暗め・マットな印象",       sp:0,su:0,au:3,wi:0},
+      {text:"🖤 色白・青みがかった白・血色が少ない",       sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"顔が明るく見えるリップ・チークの色は？", sub:"試したときに「顔色がよくなった」と感じた色",
+    options:[
+      {text:"🌸 コーラル・オレンジ・明るいピーチ",       sp:3,su:0,au:0,wi:0},
+      {text:"💜 ローズ・モーブ・ベビーピンク",           sp:0,su:3,au:0,wi:0},
+      {text:"🍂 テラコッタ・レンガ・深みのあるオレンジ", sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ベリー・ワインレッド・プラム",           sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"似合うアクセサリーの素材は？", sub:"つけたときに顔が映えると感じるもの",
+    options:[
+      {text:"🌸 ゴールド・イエローゴールド",               sp:3,su:0,au:1,wi:0},
+      {text:"💜 シルバー・プラチナ・ホワイトゴールド",     sp:0,su:3,au:0,wi:2},
+      {text:"🍂 マットゴールド・ブロンズ・アンティーク調", sp:0,su:0,au:3,wi:0},
+      {text:"🖤 シルバー・クロム・光沢のあるメタル",       sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"日焼けするとどうなりますか？", sub:"夏の海や山でのエピソードを思い出して",
+    options:[
+      {text:"🌸 すぐに焼けてきれいな小麦色になる",   sp:3,su:0,au:1,wi:0},
+      {text:"💜 あまり焼けない・赤くなってすぐ戻る", sp:0,su:3,au:0,wi:1},
+      {text:"🍂 じっくり焼けて濃いめの肌色になる",   sp:0,su:0,au:3,wi:0},
+      {text:"🖤 焼けにくい・青白いまま・色白が続く", sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"顔色が明るく見える服の色は？", sub:"「肌がきれい」「顔が明るい」と言われた服の色",
+    options:[
+      {text:"🌸 アイボリー・キャメル・コーラルピンク",     sp:3,su:0,au:1,wi:0},
+      {text:"💜 オフホワイト・ラベンダー・ペールブルー",   sp:0,su:3,au:0,wi:1},
+      {text:"🍂 カーキ・テラコッタ・マスタード",           sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ピュアホワイト・ブラック・ロイヤルブルー", sp:0,su:0,au:0,wi:3},
+    ]},
+];
+
+// パーソナルカラー 質問【男性用】
+const COLOR_Q_M = [
+  { title:"地毛（染める前）の色は？", sub:"自然な状態の髪色を教えてください",
+    options:[
+      {text:"🌸 明るい茶色・栗色・赤みがかった茶",     sp:3,su:0,au:0,wi:0},
+      {text:"💜 やわらかいアッシュ・グレーっぽい茶",   sp:0,su:3,au:0,wi:0},
+      {text:"🍂 暗い茶色・こげ茶・ほぼ黒に近い茶",     sp:0,su:0,au:3,wi:1},
+      {text:"🖤 真っ黒・艶のあるブルーブラック",       sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"瞳（目）の色は？", sub:"明るい場所で鏡を見て確認してください",
+    options:[
+      {text:"🌸 明るいブラウン・少し透けて見える",         sp:3,su:0,au:0,wi:0},
+      {text:"💜 グレーがかったブラウン・ソフトな印象",     sp:0,su:3,au:0,wi:0},
+      {text:"🍂 深みのあるダークブラウン・オリーブっぽい", sp:0,su:0,au:3,wi:1},
+      {text:"🖤 真っ黒・非常に濃いダークブラウン",         sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"肌の色はどれに近いですか？", sub:"素肌の状態で確認してください",
+    options:[
+      {text:"🌸 明るくて黄みがかった肌・健康的なツヤ",   sp:3,su:0,au:1,wi:0},
+      {text:"💜 明るくてピンクがかった肌・日焼けすると赤くなる", sp:0,su:3,au:0,wi:1},
+      {text:"🍂 黄みがかってやや暗め・マットな質感",     sp:0,su:0,au:3,wi:0},
+      {text:"🖤 色白・青みがかって白い・血色が少ない",   sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"どんな色のトップス（シャツ・Tシャツ）で顔色がよく見えますか？",
+    sub:"「似合うね」「顔が明るい」と言われた服の色",
+    options:[
+      {text:"🌸 ベージュ・キャメル・テラコッタ・オレンジ系", sp:3,su:0,au:1,wi:0},
+      {text:"💜 グレー・スカイブルー・ラベンダー・水色",     sp:0,su:3,au:0,wi:1},
+      {text:"🍂 カーキ・オリーブ・マスタード・ダークブラウン", sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ホワイト・ブラック・ネイビー・チャコール",   sp:0,su:0,au:0,wi:3},
+    ]},
+  { title:"時計やベルトなど、身につけると映える素材は？", sub:"持ち物や小物で確認してください",
+    options:[
+      {text:"🌸 ゴールド・イエローゴールドのメタル",             sp:3,su:0,au:1,wi:0},
+      {text:"💜 シルバー・ステンレス・薄いグレーメタル",         sp:0,su:3,au:0,wi:2},
+      {text:"🍂 マットゴールド・ブロンズ・アンティーク調の金属", sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ピカピカのシルバー・クローム・黒いメタル",       sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"日焼けするとどうなりますか？", sub:"夏の屋外でのエピソードを思い出して",
+    options:[
+      {text:"🌸 すぐに焼けてきれいな小麦色になる",   sp:3,su:0,au:1,wi:0},
+      {text:"💜 あまり焼けない・赤くなってすぐ元に戻る", sp:0,su:3,au:0,wi:1},
+      {text:"🍂 じっくり焼けて深みのある肌色になる",   sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ほとんど焼けない・青白いまま色白が続く", sp:0,su:1,au:0,wi:3},
+    ]},
+  { title:"夏・休日の服で「似合う」と言われやすいのは？", sub:"褒められたコーデを思い出してください",
+    options:[
+      {text:"🌸 ベージュ・ナチュラル・アイボリー・コーラル系のカジュアルコーデ", sp:3,su:0,au:1,wi:0},
+      {text:"💜 グレー・ペールブルー・ラベンダーのきれいめカジュアル",           sp:0,su:3,au:0,wi:1},
+      {text:"🍂 カーキ・テラコッタ・ダークブラウンのアーシーなコーデ",           sp:0,su:0,au:3,wi:0},
+      {text:"🖤 ホワイト・ブラック・ネイビーのシャープなモノトーンコーデ",       sp:0,su:0,au:0,wi:3},
+    ]},
+];
+
+// 骨格結果（女性）
+const BONE_F = {
+  S:{emoji:"💎",name:"骨格ストレート",desc:"上半身に重心があり、メリハリのある立体的なボディライン。シンプルな服でもサマになる着こなしの天才タイプ✨",bg:"linear-gradient(135deg,#fff9f0,#fce4ec)",
+     good_styles:["シンプル・ベーシック","Vネック・テーパードパンツ","上品カジュアル","コンパクトトップス","ストレートシルエット"],
+     good_materials:["コットン","カシミア","シルク","適度なハリ感のある素材"],
+     avoid_styles:["オーバーサイズ全身","ボリュームフリル","ゆるふわ全身","レイヤード過多"],
+     brands:["ZARA","UNIQLO（感動パンツ）","Theory","TOMORROWLAND","AULA AILA"]},
+  W:{emoji:"🌊",name:"骨格ウェーブ",desc:"下半身に重心があり、曲線的でやわらかいボディライン。フェミニンで愛らしい雰囲気が最大の武器💕",bg:"linear-gradient(135deg,#f3e5f5,#e8f4f8)",
+     good_styles:["ウエストマーク","フレアスカート","ガーリー・フェミニン","コンパクトボトム","ハイウエスト"],
+     good_materials:["シフォン","レース","ジャージー","やわらかくドレープする素材"],
+     avoid_styles:["ローウエスト","ビッグシルエット上下","重たい素材の重ね着","ストレートシルエットのみ"],
+     brands:["SNIDEL","Lily Brown","ROJITA","axes femme","FRAY I.D"]},
+  N:{emoji:"🌿",name:"骨格ナチュラル",desc:"骨格がしっかりしてフレームが目立つ、存在感のあるボディライン。トレンドを取り入れたおしゃれが得意🌿",bg:"linear-gradient(135deg,#f1f8e9,#fff8e1)",
+     good_styles:["ビッグシルエット","ロング丈・マキシ丈","ナチュラル・ボーホー","レイヤードコーデ","メンズライク"],
+     good_materials:["デニム","リネン","ざっくりニット","素材感のある天然素材"],
+     avoid_styles:["タイトすぎるボトム","ピタピタのニット","光沢素材全身","コンパクトすぎるシルエット"],
+     brands:["MOUSSY","SLY","JOURNAL STANDARD","IENA","Ron Herman"]},
+};
+// 骨格結果（男性）
+const BONE_M = {
+  S:{emoji:"💎",name:"骨格ストレート",desc:"上半身にボリュームがあり、メリハリのある体型。シンプルなジャストサイズコーデが最も映える、着こなしの天才タイプ💪",bg:"linear-gradient(135deg,#e3f2fd,#ede7f6)",
+     good_styles:["ジャストサイズのシンプルコーデ","Vネック・クルーネック","テーパードパンツ","シンプルなジャケット","スマートカジュアル"],
+     good_materials:["コットン","ウール","スムース素材","適度なハリ感のある素材"],
+     avoid_styles:["オーバーサイズ全身","横ボーダー全体","ゆるふわシルエット","重ね着しすぎ"],
+     brands:["EDIFICE","UNITED ARROWS","SHIPS","Theory Men","TOMORROWLAND MEN"]},
+  W:{emoji:"🌊",name:"骨格ウェーブ",desc:"細身でやわらかいボディライン。きれいめカジュアルやスマートなスタイルで上品な大人の雰囲気に✨",bg:"linear-gradient(135deg,#e8eaf6,#e3f2fd)",
+     good_styles:["きれいめカジュアル","スリムパンツ","テーラードジャケット","レイヤードスタイル","細身シルエット"],
+     good_materials:["シフォン混","ストレッチ素材","薄手のウール","サラリとした素材"],
+     avoid_styles:["ごつすぎるアイテム","無骨なワーク系","重すぎるアウター","ワイドすぎるパンツ"],
+     brands:["BEAMS","nano universe","JOURNAL STANDARD","DRESSTERIOR MEN","ADAM ET ROPE MEN"]},
+  N:{emoji:"🌿",name:"骨格ナチュラル",desc:"骨格がしっかりしてフレームが映える体型。ビッグシルエットやストリート系が得意なおしゃれ上級者タイプ🌿",bg:"linear-gradient(135deg,#f1f8e9,#fffde7)",
+     good_styles:["ビッグシルエット","ストリートカジュアル","ワーク系・ミリタリー","レイヤードスタイル","ロング丈アウター"],
+     good_materials:["デニム","キャンバス","コーデュロイ","リネン","肉厚のコットン"],
+     avoid_styles:["ピチピチのカットソー","光沢素材のスーツ","コンパクトすぎるアイテム","ドレスライクすぎるスタイル"],
+     brands:["WTAPS","COMOLI","MARGARET HOWELL","ENGINEERED GARMENTS","THE NORTH FACE PURPLE LABEL"]},
+};
+
+// パーソナルカラー結果（女性）
+const COLOR_F = {
+  SP:{emoji:"🌸",name:"イエベ春（スプリング）",desc:"明るくフレッシュな印象✿ 透明感のある明るい肌が魅力で、鮮やかでポップな色が似合います！",bg:"linear-gradient(135deg,#fff8e1,#fce4ec)",
+     best_colors:[{name:"コーラルピンク",hex:"#F4836A"},{name:"ピーチ",hex:"#FFBE9D"},{name:"アイボリー",hex:"#FFFDE7"},{name:"キャメル",hex:"#C8924A"},{name:"コーラルレッド",hex:"#E8604C"}],
+     avoid_colors:[{name:"くすみグレー",hex:"#B0A8A0"},{name:"ダークネイビー",hex:"#1A2642"},{name:"ワインレッド",hex:"#7B1A2E"}],
+     makeup:"コーラル・オレンジ系リップ、ゴールドラメアイシャドウ、ピーチチーク",
+     fashion:"明るいコーラル・イエロー・グリーンを取り入れたフレッシュコーデ",
+     brands:["JILLSTUART","SNIDEL","tocco closet","LADUREE"]},
+  SU:{emoji:"💜",name:"ブルベ夏（サマー）",desc:"上品でソフトな印象✦ くすみ系の優しい色使いで、エレガントな女性らしさが引き立ちます。",bg:"linear-gradient(135deg,#ede7f6,#e8f4f8)",
+     best_colors:[{name:"ラベンダー",hex:"#C9B8E8"},{name:"ベビーピンク",hex:"#F8BBD0"},{name:"ペールブルー",hex:"#B3D9F7"},{name:"モーブ",hex:"#C48FA0"},{name:"スモーキーローズ",hex:"#D4A0B0"}],
+     avoid_colors:[{name:"オレンジ",hex:"#FF7043"},{name:"イエロー",hex:"#FDD835"},{name:"ブラック",hex:"#212121"}],
+     makeup:"ローズ・モーブ系リップ、パープルアイシャドウ、ピンクチーク",
+     fashion:"ラベンダー・スモーキーピンク・グレーのエレガントコーデ",
+     brands:["自由区","ANAYI","FOXEY","M-premier"]},
+  AU:{emoji:"🍂",name:"イエベ秋（オータム）",desc:"深みのある落ち着いた印象🍁 マットでリッチな色が似合い、こなれた大人の雰囲気が魅力です。",bg:"linear-gradient(135deg,#fff3e0,#fbe9e7)",
+     best_colors:[{name:"テラコッタ",hex:"#C0613A"},{name:"マスタード",hex:"#D4A017"},{name:"カーキ",hex:"#787A45"},{name:"チョコブラウン",hex:"#6D4C41"},{name:"バーガンディ",hex:"#8B1A3A"}],
+     avoid_colors:[{name:"パステルピンク",hex:"#F8BBD0"},{name:"ベビーブルー",hex:"#B3D9F7"},{name:"ホワイト",hex:"#FAFAFA"}],
+     makeup:"テラコッタ・レンガ系リップ、ブロンズアイシャドウ、コーラルチーク",
+     fashion:"アースカラー・ブラウン系でこなれたナチュラルコーデ",
+     brands:["DRESSTERIOR","ADAM ET ROPE","Spick & Span","UNITED ARROWS"]},
+  WI:{emoji:"❄️",name:"ブルベ冬（ウィンター）",desc:"クールでシャープな印象✦ コントラストのある鮮やかな色やモノトーンで洗練された雰囲気に。",bg:"linear-gradient(135deg,#e8eaf6,#fce4ec)",
+     best_colors:[{name:"ロイヤルブルー",hex:"#1A56B0"},{name:"ショッキングピンク",hex:"#E91E8C"},{name:"ピュアホワイト",hex:"#FAFAFA"},{name:"ブラック",hex:"#212121"},{name:"バーガンディ",hex:"#6A1A2E"}],
+     avoid_colors:[{name:"オレンジ",hex:"#FF7043"},{name:"キャメル",hex:"#C8924A"},{name:"くすみ系",hex:"#A09080"}],
+     makeup:"ベリー・プラム系リップ、シルバーラメ、チークは控えめ",
+     fashion:"モノトーン・ビビッドカラーでメリハリのあるクールコーデ",
+     brands:["MACPHEE","Plage","STUNNING LURE","Drawer"]},
+};
+// パーソナルカラー結果（男性）
+const COLOR_M = {
+  SP:{emoji:"🌸",name:"イエベ春（スプリング）",desc:"明るくフレッシュな雰囲気✿ 透明感のある肌が魅力で、明るく温かみのある色が得意！",bg:"linear-gradient(135deg,#fff8e1,#e8f5e9)",
+     best_colors:[{name:"キャメル",hex:"#C8924A"},{name:"コーラル",hex:"#F4836A"},{name:"アイボリー",hex:"#FFFDE7"},{name:"ライトグリーン",hex:"#A8D8A8"},{name:"ウォームベージュ",hex:"#E8D5B0"}],
+     avoid_colors:[{name:"グレー",hex:"#9E9E9E"},{name:"ダークネイビー",hex:"#1A2642"},{name:"ブラック",hex:"#212121"}],
+     makeup:"（メンズ）リップはコーラル系グロス、眉毛はブラウン系",
+     fashion:"ベージュ・ライトブラウン・ナチュラルカラーを基調としたコーデ",
+     brands:["BEAMS","SHIPS","JOURNAL STANDARD","NANO UNIVERSE","EDIFICE"]},
+  SU:{emoji:"💜",name:"ブルベ夏（サマー）",desc:"上品でソフトな印象✦ やわらかいくすみカラーが似合い、知的でおしゃれな雰囲気に。",bg:"linear-gradient(135deg,#ede7f6,#e3f2fd)",
+     best_colors:[{name:"グレー",hex:"#90A4AE"},{name:"ペールブルー",hex:"#B3D9F7"},{name:"ラベンダー",hex:"#C9B8E8"},{name:"ライトグレー",hex:"#CFD8DC"},{name:"スモーキーブルー",hex:"#78909C"}],
+     avoid_colors:[{name:"オレンジ",hex:"#FF7043"},{name:"イエロー",hex:"#FDD835"},{name:"テラコッタ",hex:"#C0613A"}],
+     makeup:"（メンズ）眉毛はグレーブラウン系、素肌感を大切に",
+     fashion:"グレー・ペールブルー・ラベンダーのきれいめカジュアルコーデ",
+     brands:["UNITED ARROWS","TOMORROWLAND","Spick & Span MEN","COMME CA ISM"]},
+  AU:{emoji:"🍂",name:"イエベ秋（オータム）",desc:"深みのある落ち着いた印象🍁 アースカラーが最も似合い、大人のこなれ感が自然と出る。",bg:"linear-gradient(135deg,#fff3e0,#efebe9)",
+     best_colors:[{name:"カーキ",hex:"#787A45"},{name:"テラコッタ",hex:"#C0613A"},{name:"マスタード",hex:"#D4A017"},{name:"ダークブラウン",hex:"#5D4037"},{name:"モスグリーン",hex:"#689F38"}],
+     avoid_colors:[{name:"パステルピンク",hex:"#F8BBD0"},{name:"ベビーブルー",hex:"#B3D9F7"},{name:"ホワイト",hex:"#FAFAFA"}],
+     makeup:"（メンズ）眉毛はこげ茶系、ナチュラルメイクで艶感を",
+     fashion:"カーキ・テラコッタ・ブラウン系でナチュラルなアーシーコーデ",
+     brands:["COMOLI","MARGARET HOWELL MEN","ENGINEERED GARMENTS","45R","ts(s)"]},
+  WI:{emoji:"❄️",name:"ブルベ冬（ウィンター）",desc:"クールでシャープな印象✦ コントラストの強い色やモノトーンが似合い、洗練されたスタイリッシュな雰囲気に。",bg:"linear-gradient(135deg,#e8eaf6,#eceff1)",
+     best_colors:[{name:"ブラック",hex:"#212121"},{name:"ネイビー",hex:"#1A237E"},{name:"ピュアホワイト",hex:"#FAFAFA"},{name:"ロイヤルブルー",hex:"#1A56B0"},{name:"バーガンディ",hex:"#6A1A2E"}],
+     avoid_colors:[{name:"オレンジ",hex:"#FF7043"},{name:"キャメル",hex:"#C8924A"},{name:"くすみ系ベージュ",hex:"#C8B89A"}],
+     makeup:"（メンズ）眉毛は濃くはっきり、黒系でシャープに",
+     fashion:"モノトーン・ネイビー・ビビッドカラーでメリハリのあるスタイリッシュコーデ",
+     brands:["MACPHEE MEN","Drawer MEN","COS","AURALEE","ATON"]},
+};
+
+// ========== 状態 ==========
+let gender = 'female';
+let mode = '';
+let phase = '';
+let questions = [];
+let currentQ = 0;
+let boneScore = {S:0,W:0,N:0};
+let colorScore = {SP:0,SU:0,AU:0,WI:0};
+let boneResult = null;
+let colorResult = null;
+let resultView = 'bone';
+let uploadedFile = null;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+function setGender(g) {
+  gender = g;
+  document.getElementById('btn-female').className = 'gender-btn' + (g==='female'?' active-f':'');
+  document.getElementById('btn-male').className   = 'gender-btn' + (g==='male'?' active-m':'');
+}
+
+// ========== 写真モード ==========
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-area').classList.remove('drag');
+  handleFile(e.dataTransfer.files[0]);
+}
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  uploadedFile = file;
+  const url = URL.createObjectURL(file);
+  document.getElementById('upload-preview').innerHTML =
+    `<img src="${url}" style="max-height:200px;max-width:100%;border-radius:12px;object-fit:cover"><p style="font-size:12px;color:var(--text-light);margin-top:8px">クリックで写真を変更</p>`;
+  document.getElementById('btn-photo-bone').disabled = false;
+  document.getElementById('btn-photo-color').disabled = false;
+  // APIキーも保存
+  const key = document.getElementById('api-key-input').value.trim();
+  if (key) localStorage.setItem('anthropic_key', key);
+}
+
+function startMode(m) {
+  // APIキーを読み込む
+  const saved = localStorage.getItem('anthropic_key');
+  if (saved && document.getElementById('api-key-input')) {
+    document.getElementById('api-key-input').value = saved;
+  }
+
+  mode = m;
+  boneScore={S:0,W:0,N:0}; colorScore={SP:0,SU:0,AU:0,WI:0};
+  boneResult=null; colorResult=null;
+
+  if (m === 'photo') { showScreen('photo'); return; }
+  phase = (m==='color') ? 'color' : 'bone';
+  questions = (phase==='bone')
+    ? (gender==='male' ? [...BONE_Q_M] : [...BONE_Q_F])
+    : (gender==='male' ? [...COLOR_Q_M] : [...COLOR_Q_F]);
+  currentQ = 0;
+  showQuestion();
+}
+
+async function analyzePhoto(diagType) {
+  const apiKey = document.getElementById('api-key-input').value.trim();
+  if (!apiKey) { showErr('APIキーを入力してください。'); return; }
+  if (!uploadedFile) { showErr('写真をアップロードしてください。'); return; }
+  localStorage.setItem('anthropic_key', apiKey);
+
+  showScreen('loading');
+
+  try {
+    const b64 = await toBase64(uploadedFile);
+    const mediaType = uploadedFile.type || 'image/jpeg';
+    const genderText = gender === 'male' ? '男性' : '女性';
+
+    let prompt;
+    if (diagType === 'bone') {
+      prompt = `この写真の${genderText}の骨格診断をしてください。体のラインや骨格の特徴を観察して、以下のJSON形式のみで回答してください（余計な説明は不要）:
+{"type":"ストレート"|"ウェーブ"|"ナチュラル","reason":"診断理由（1〜2文）"}`;
+    } else {
+      prompt = `この写真の${genderText}のパーソナルカラー診断をしてください。肌・髪・目の色を観察して、以下のJSON形式のみで回答してください（余計な説明は不要）:
+{"type":"スプリング"|"サマー"|"オータム"|"ウィンター","undertone":"イエベ"|"ブルベ","reason":"診断理由（1〜2文）"}`;
+    }
+
+    const res = await fetch('/api/analyze', {
+      method:'POST',
+      headers:{ 'content-type': 'application/json' },
+      body: JSON.stringify({ apiKey, imageBase64: b64, mediaType, prompt })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || 'APIエラー');
+    }
+
+    const data = await res.json();
+    let raw = data.content[0].text.trim();
+    if (raw.startsWith('```')) { raw = raw.split('```')[1]; if(raw.startsWith('json')) raw=raw.slice(4); }
+    const parsed = JSON.parse(raw.trim());
+
+    if (diagType === 'bone') {
+      const map = {'ストレート':'S','ウェーブ':'W','ナチュラル':'N'};
+      boneResult = map[parsed.type] || 'S';
+      mode = 'bone';
+    } else {
+      const map = {'スプリング':'SP','サマー':'SU','オータム':'AU','ウィンター':'WI'};
+      colorResult = map[parsed.type] || 'SP';
+      mode = 'color';
+    }
+    showResult();
+
+  } catch(e) {
+    showScreen('photo');
+    showErr('エラー: ' + e.message);
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('photo-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ========== クイズ ==========
+function showQuestion() {
+  showScreen('quiz');
+  const q = questions[currentQ];
+  const total = questions.length;
+  const catLabel = phase==='bone'
+    ? (mode==='both'?`💎 骨格診断 (${currentQ+1}/${total})`:'💎 骨格診断')
+    : (mode==='both'?`🎨 パーソナルカラー (${currentQ+1}/${total})`:'🎨 パーソナルカラー');
+
+  let pct, cnt;
+  if (mode==='both') {
+    const boneQArr = gender==='male' ? BONE_Q_M : BONE_Q_F;
+    const colorQArr = gender==='male' ? COLOR_Q_M : COLOR_Q_F;
+    const all = boneQArr.length + colorQArr.length;
+    const done = (phase==='bone' ? currentQ : boneQArr.length+currentQ);
+    pct = (done/all)*100; cnt = `${done+1}/${all}`;
+  } else {
+    pct = (currentQ/total)*100; cnt = `${currentQ+1}/${total}`;
+  }
+
+  document.getElementById('progress-category').textContent = catLabel;
+  document.getElementById('progress-count').textContent = cnt;
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('q-title').textContent = q.title;
+  document.getElementById('q-sub').textContent = q.sub;
+
+  const opts = document.getElementById('q-options');
+  opts.innerHTML = '';
+  q.options.forEach((opt,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt.text;
+    btn.onclick = () => selectOption(i);
+    opts.appendChild(btn);
+  });
+}
+
+function selectOption(i) {
+  const opt = questions[currentQ].options[i];
+  if (phase==='bone') { boneScore.S+=opt.s||0; boneScore.W+=opt.w||0; boneScore.N+=opt.n||0; }
+  else { colorScore.SP+=opt.sp||0; colorScore.SU+=opt.su||0; colorScore.AU+=opt.au||0; colorScore.WI+=opt.wi||0; }
+  document.querySelectorAll('.option-btn')[i].classList.add('selected');
+  setTimeout(()=>{
+    currentQ++;
+    if (currentQ<questions.length) { showQuestion(); return; }
+    if (phase==='bone') {
+      boneResult = calcBone();
+      if (mode==='both') { phase='color'; questions=(gender==='male'?[...COLOR_Q_M]:[...COLOR_Q_F]); currentQ=0; showQuestion(); return; }
+    } else { colorResult = calcColor(); }
+    showScreen('loading');
+    setTimeout(showResult, 1600);
+  }, 350);
+}
+function calcBone() { return Object.entries(boneScore).sort((a,b)=>b[1]-a[1])[0][0]; }
+function calcColor() { return Object.entries(colorScore).sort((a,b)=>b[1]-a[1])[0][0]; }
+
+// ========== 結果 ==========
+function showResult() {
+  showScreen('result');
+  const el = document.getElementById('result-content');
+  if (mode==='both') { resultView='bone'; el.innerHTML = renderBoth(); }
+  else if (mode==='bone') { el.innerHTML = renderBoneHTML(getBoneData()) + resetHTML(); }
+  else { el.innerHTML = renderColorHTML(getColorData()) + resetHTML(); }
+}
+
+function getBoneData()  { return (gender==='male'?BONE_M:BONE_F)[boneResult]; }
+function getColorData() { return (gender==='male'?COLOR_M:COLOR_F)[colorResult]; }
+
+function renderBoth() {
+  return `<div class="both-nav">
+    <button id="tab-bone" class="${resultView==='bone'?'active':''}" onclick="switchTab('bone')">💎 骨格</button>
+    <button id="tab-color" class="${resultView==='color'?'active':''}" onclick="switchTab('color')">🎨 パーソナルカラー</button>
+  </div>
+  <div id="tab-content">${resultView==='bone'?renderBoneHTML(getBoneData()):renderColorHTML(getColorData())}</div>
+  ${saveHTML()}
+  <button class="reset-btn" onclick="resetApp()">🔄 もう一度診断する</button>`;
+}
+function switchTab(t) { resultView=t; document.getElementById('result-content').innerHTML=renderBoth(); }
+
+function renderBoneHTML(r) {
+  return `<div class="result-hero fade-in" style="background:${r.bg}">
+    <div class="result-hero-emoji">${r.emoji}</div>
+    <div class="result-type">${r.name}</div>
+    <div class="result-sub">${r.desc}</div>
+  </div>
+  <div class="result-section fade-in"><h3>✨ 似合うスタイル</h3>
+    <div class="tag-list">${r.good_styles.map(s=>`<span class="tag tag-good">${s}</span>`).join('')}</div></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>🧵 似合う素材</h3>
+    <div class="tag-list">${r.good_materials.map(s=>`<span class="tag tag-color">${s}</span>`).join('')}</div></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>⚠️ 避けた方がいいスタイル</h3>
+    <div class="tag-list">${r.avoid_styles.map(s=>`<span class="tag tag-avoid">${s}</span>`).join('')}</div></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>🛍️ 相性のいいブランド</h3>
+    <div class="tag-list">${r.brands.map(s=>`<span class="tag tag-brand">${s}</span>`).join('')}</div></div>`;
+}
+
+function renderColorHTML(r) {
+  return `<div class="result-hero fade-in" style="background:${r.bg}">
+    <div class="result-hero-emoji">${r.emoji}</div>
+    <div class="result-type">${r.name}</div>
+    <div class="result-sub">${r.desc}</div>
+  </div>
+  <div class="result-section fade-in"><h3>🎨 似合う色</h3>
+    <div class="color-swatches">${r.best_colors.map(c=>`<div class="swatch"><div class="swatch-circle" style="background:${c.hex}"></div><div class="swatch-label">${c.name}</div></div>`).join('')}</div></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>🚫 避けた方がいい色</h3>
+    <div class="color-swatches avoid-colors">${r.avoid_colors.map(c=>`<div class="swatch"><div class="swatch-circle" style="background:${c.hex}"></div><div class="swatch-label">${c.name}</div></div>`).join('')}</div></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>💄 メイク・グルーミングのポイント</h3>
+    <p style="font-size:13px;color:var(--text);line-height:1.7">${r.makeup}</p></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>👗 ファッションのポイント</h3>
+    <p style="font-size:13px;color:var(--text);line-height:1.7">${r.fashion}</p></div>
+  <div class="divider"></div>
+  <div class="result-section fade-in"><h3>🛍️ 相性のいいブランド</h3>
+    <div class="tag-list">${r.brands.map(s=>`<span class="tag tag-brand">${s}</span>`).join('')}</div></div>`;
+}
+
+function saveHTML() {
+  return `<button class="save-btn" onclick="saveResult()">💾 結果を画像で保存</button>`;
+}
+function resetHTML() {
+  return `${saveHTML()}<button class="reset-btn" onclick="resetApp()">🔄 もう一度診断する</button>`;
+}
+
+// 結果をHTMLで保存
+function saveResult() {
+  const content = document.getElementById('result-content').innerHTML;
+  const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>診断結果</title>
+  <style>body{font-family:sans-serif;background:linear-gradient(135deg,#fce4ec,#f3e5f5,#e8eaf6);min-height:100vh;padding:24px;}
+  .card{max-width:540px;margin:0 auto;background:rgba(255,255,255,.9);border-radius:24px;padding:28px 24px;}
+  .result-hero{text-align:center;padding:24px;border-radius:16px;margin-bottom:16px;}
+  .result-hero-emoji{font-size:48px}.result-type{font-size:24px;font-weight:800;background:linear-gradient(90deg,#d4708a,#9c7fc4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  .result-sub{font-size:13px;color:#a094b0;margin-top:6px;line-height:1.7}
+  h3{font-size:12px;color:#a094b0;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.08em;}
+  .tag-list{display:flex;flex-wrap:wrap;gap:8px}.tag{padding:5px 14px;border-radius:20px;font-size:12px}
+  .tag-good{background:#fce4ec;color:#c2185b}.tag-avoid{background:#f5f5f5;color:#999;text-decoration:line-through}
+  .tag-brand{background:#ede7f6;color:#7c4dce}.tag-color{background:#fff8f0;color:#bf8040}
+  .color-swatches{display:flex;gap:10px;flex-wrap:wrap}.swatch{text-align:center}
+  .swatch-circle{width:44px;height:44px;border-radius:50%;margin:0 auto 4px;border:3px solid rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .swatch-label{font-size:10px;color:#a094b0}.avoid-colors .swatch-circle{opacity:.45}.avoid-colors .swatch-label{text-decoration:line-through}
+  .divider{height:1px;background:rgba(200,150,220,.15);margin:12px 0}
+  .both-nav,.save-btn,.reset-btn{display:none}
+  p{font-size:13px;color:#5d4e6d;line-height:1.7}</style></head>
+  <body><div class="card">${content}</div></body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'beauty_diagnosis_result.html';
+  a.click();
+}
+
+function resetApp() { showScreen('start'); }
+
+// APIキー読み込み
+window.onload = () => {
+  const saved = localStorage.getItem('anthropic_key');
+  if (saved) document.getElementById('api-key-input').value = saved;
+};
+</script>
+</body>
+</html>
